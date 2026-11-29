@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deepseek-harness"
+version = "0.1.0"
+description = "一个最小的大模型 agent 框架：可搜索、抓取网页，作为爬虫 agent 的地基"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "openai>=1.0",
+    "requests>=2.28",
+    "beautifulsoup4>=4.11",
+    "python-dotenv>=1.0",
+    "ddgs>=9.0",
+]
+
+[project.scripts]
+harness = "harness.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["harness*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
