@@ -97,7 +97,7 @@ deepseek-harness/
 | `fetch_url` | 抓取单页正文（去脚本样式，超长截断） | `url` / `timeout` / `retries` |
 | `extract_links` | 抽取页面链接（绝对化、去重、JSON） | `url` / `same_domain` / `max_links` |
 
-搜索后端：有 `TAVILY_API_KEY` 时走 Tavily（中文效果好），否则退回 Bing 网页版。
+搜索后端：`web_search` 采用 **Tavily → ddgs → Bing → Baidu** 四级自动降级——有 `TAVILY_API_KEY` 时优先走 Tavily（结构化结果、中文最好）；没有 key 时按查询语言把更匹配的后端提前（中文优先百度/ddgs、英文优先 Bing/ddgs），任一个后端返回结果即返回，全部失败才报错并给出逐后端诊断。可用环境变量 `HARNESS_SEARCH_BACKEND`（逗号分隔，如 `bing,baidu`）手动指定顺序。
 `web_search` 找页面 → `fetch_url` / `extract_links` 深入，三者协作构成爬虫 Agent 的最小闭环。
 
 ## 如何扩展
