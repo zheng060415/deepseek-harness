@@ -13,6 +13,9 @@ import sys
 from .config import load_config
 from .core import Agent
 from .core.tools import ALL_TOOLS, ToolRegistry
+from .core.term import box, c_blue, c_cyan, c_green, c_magenta, c_red, c_yellow, dim, style
+
+_WIDTH = 72
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -40,12 +43,27 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _banner(task: str) -> None:
+    """打印启动标题框。"""
+    print()
+    print(c_cyan(box("  deepseek-harness", _WIDTH)))
+    print(c_magenta("  ◇ 任务") + dim(" ───────────────────────────────"))
+    print(c_yellow(f"  ▶ {task}"))
+    print(dim("  " + "─" * (_WIDTH - 4)))
+    print()
+
+
+def _truncate(text: str, limit: int = 200) -> str:
+    text = text.replace("\n", " ").strip()
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
 
     config = load_config()
     if not config.api_key:
-        print("错误：未找到 DEEPSEEK_API_KEY，请在项目根目录的 .env 中配置，或设置环境变量。", file=sys.stderr)
+        print(c_red("✗ 错误：未找到 DEEPSEEK_API_KEY，请在项目根目录的 .env 中配置，或设置环境变量。"), file=sys.stderr)
         return 1
     if args.max_iters is not None:
         config.max_iterations = args.max_iters
@@ -55,23 +73,37 @@ def main(argv: list[str] | None = None) -> int:
         for t in ALL_TOOLS:
             registry.register(t)
 
+    _banner(args.task)
+
     def log_event(ev: dict) -> None:
         if not args.verbose:
             return
         if ev["type"] == "tool.call":
             p = ev["payload"]
-            preview = str(p["result"])[:120].replace("\n", " ")
-            print(f"  [工具] {p['name']}({p['args']}) -> {preview}...")
+            name = p["name"]
+            args_str = str(p["args"])
+            # 工具调用卡片
+            print(c_blue(f"  ┌─ 工具调用 ── {name}"))
+            print(dim(f"  │  参数  {args_str if len(args_str) < 120 else args_str[:120] + '…'}"))
+            result_preview = _truncate(str(p["result"]), 160)
+            for line in result_preview.split("\n")[:2]:
+                print(dim(f"  │  返回  {line}"))
+            print(c_blue("  └" + "─" * (_WIDTH - 5)))
         elif ev["type"] == "final":
-            print(f"  [答案] {ev['payload']['content']}")
+            print(c_green("  ✔ 已生成最终答案"))
 
     agent = Agent(config=config, registry=registry, on_event=log_event)
     answer, session = agent.run(args.task)
 
+    # 答案框
+    print()
+    print(c_green(box("  最终答案", _WIDTH)))
     print(answer)
+    print(c_green("  " + "─" * (_WIDTH - 4)))
     if args.verbose:
-        print(f"\n(session={session.id}, {len(session.messages)} 条消息, "
-              f"{len(session.tool_history())} 次工具调用)")
+        print(dim(f"  (session={session.id}, {len(session.messages)} 条消息, "
+                  f"{len(session.tool_history())} 次工具调用)"))
+    print()
     return 0
 
 

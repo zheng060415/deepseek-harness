@@ -58,6 +58,17 @@ pip install -e .
 harness "帮我搜索 xxx 并总结"
 ```
 
+### 网页版聊天界面（零依赖）
+
+除命令行外，还内置了一个网页聊天界面，浏览器打开即可像 ChatGPT 一样对话，实时显示 agent 的**思考过程**和**工具调用**：
+
+```bash
+python -m harness.webui
+# 然后浏览器打开 http://127.0.0.1:7860
+```
+
+纯标准库实现（`http.server` + SSE），无需安装 Flask/FastAPI。
+
 ## 效果
 
 `python -m harness.cli --verbose "抓取 https://example.com 并概括"` 的运行结果：
@@ -70,6 +81,7 @@ harness "帮我搜索 xxx 并总结"
 deepseek-harness/
 ├── harness/
 │   ├── cli.py              # 命令行入口
+│   ├── webui.py            # 网页聊天界面（http.server + SSE）
 │   ├── config.py           # 配置加载（.env / 环境变量）
 │   └── core/
 │       ├── agent.py        # Agent 门面：组装模块，暴露 run(task)
@@ -83,6 +95,7 @@ deepseek-harness/
 │           ├── search.py   #   web_search（Tavily）
 │           └── web.py      #   fetch_url + extract_links
 ├── examples/demo.py        # 端到端 demo
+├── webui/index.html        # 网页聊天界面前端
 ├── tests/                  # pytest 测试
 ├── assets/                 # README 用到的截图
 ├── pyproject.toml          # 打包配置（entry point: harness）
