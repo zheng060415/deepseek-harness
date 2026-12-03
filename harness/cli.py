@@ -12,7 +12,7 @@ import sys
 
 from .config import load_config
 from .core import Agent
-from .core.tools import ALL_TOOLS, ToolRegistry
+from .core.tools import ToolRegistry
 from .core.term import box, c_blue, c_cyan, c_green, c_magenta, c_red, c_yellow, dim, style
 
 _WIDTH = 72
@@ -70,7 +70,10 @@ def main(argv: list[str] | None = None) -> int:
 
     registry = ToolRegistry()
     if not args.no_tools:
-        for t in ALL_TOOLS:
+        # 在 load_config() 之后重新收集工具：这样 .env 里的 DASHSCOPE_API_KEY
+        # 已被加载，generate_image 若已配置会被正确纳入（import 时可能还未读到 key）
+        from .core.tools import collect_tools
+        for t in collect_tools():
             registry.register(t)
 
     _banner(args.task)

@@ -23,12 +23,27 @@ ALL_TOOLS = [search_tool, fetch_tool, extract_links_tool]
 if _img_available():
     ALL_TOOLS.append(generate_image_tool)
 
+
+def collect_tools() -> list[Tool]:
+    """动态收集当前应启用的工具列表。
+
+    与模块级 ALL_TOOLS 不同，本函数每次调用都会重新检查环境变量，
+    因此应在 load_config()（加载 .env）之后调用，确保 generate_image
+    能根据 DASHSCOPE_API_KEY 是否已配置而正确启用/跳过。
+    """
+    tools = [search_tool, fetch_tool, extract_links_tool]
+    if _img_available():
+        tools.append(generate_image_tool)
+    return tools
+
+
 __all__ = [
     "ALL_TOOLS",
     "DEFAULT_RETRIES",
     "FetchError",
     "Tool",
     "ToolRegistry",
+    "collect_tools",
     "extract_links",
     "extract_links_tool",
     "fetch_tool",

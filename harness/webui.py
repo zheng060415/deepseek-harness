@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .config import load_config
 from .core import Agent
-from .core.tools import ALL_TOOLS, ToolRegistry
+from .core.tools import ToolRegistry, collect_tools
 
 HOST = "127.0.0.1"
 PORT = 7860
@@ -46,7 +46,8 @@ def _publish(event: dict) -> None:
 def _build_agent() -> Agent:
     config = load_config()
     registry = ToolRegistry()
-    for t in ALL_TOOLS:
+    # load_config() 之后动态收集工具，确保 generate_image 按 DASHSCOPE_API_KEY 正确启用
+    for t in collect_tools():
         registry.register(t)
 
     def on_event(ev: dict) -> None:
