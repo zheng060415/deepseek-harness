@@ -93,7 +93,8 @@ deepseek-harness/
 │       └── tools/          # 工具层
 │           ├── registry.py #   Tool / @tool / ToolRegistry
 │           ├── search.py   #   web_search（Tavily）
-│           └── web.py      #   fetch_url + extract_links
+│           ├── web.py      #   fetch_url + extract_links
+│           └── image.py    #   generate_image（文生图，多模态）
 ├── examples/demo.py        # 端到端 demo
 ├── webui/index.html        # 网页聊天界面前端
 ├── tests/                  # pytest 测试
@@ -109,6 +110,10 @@ deepseek-harness/
 | `web_search` | 搜索网页，返回标题+链接+摘要（JSON） | `query` / `max_results` |
 | `fetch_url` | 抓取单页正文（去脚本样式，超长截断） | `url` / `timeout` / `retries` |
 | `extract_links` | 抽取页面链接（绝对化、去重、JSON） | `url` / `same_domain` / `max_links` |
+| `generate_image` | 文生图（多模态输出），返回图片 URL | `prompt` / `size` / `n` |
+
+> `generate_image` 是可选的多模态能力，接阿里百炼 DashScope（万相文生图）。
+> 配置 `DASHSCOPE_API_KEY` 后自动启用；未配置则自动跳过，不影响其它工具。
 
 搜索后端：`web_search` 采用 **Tavily → ddgs → Bing → Baidu** 四级自动降级——有 `TAVILY_API_KEY` 时优先走 Tavily（结构化结果、中文最好）；没有 key 时按查询语言把更匹配的后端提前（中文优先百度/ddgs、英文优先 Bing/ddgs），任一个后端返回结果即返回，全部失败才报错并给出逐后端诊断。可用环境变量 `HARNESS_SEARCH_BACKEND`（逗号分隔，如 `bing,baidu`）手动指定顺序。
 `web_search` 找页面 → `fetch_url` / `extract_links` 深入，三者协作构成爬虫 Agent 的最小闭环。
