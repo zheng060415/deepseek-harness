@@ -96,4 +96,16 @@ def run_loop(
         return ""
 
     emit({"type": "max_iterations", "payload": {"limit": max_iterations}})
-    return "（达到最大迭代次数，任务未完成）"
+
+    # 轮数用尽：不带工具再问一次，让模型基于已收集的信息立即给出总结。
+    # 这比直接报"任务未完成"好得多 —— 前面几十秒的工具调用不会白费。
+    session.repair()
+    try:
+        resp = client.chat(session.openai_messages(), tools=None)
+        content = (resp.choices[0].message.content or "").strip()
+    except Exception:  # noqa: BLE001 —— 兜底：连总结都失败才返回占位文本
+        content = ""
+    if not content:
+        content = "（达到最大迭代次数，且未能生成总结。已收集的信息保留在会话中，可继续追问。）"
+    emit({"type": "final", "payload": {"content": content}})
+    return content

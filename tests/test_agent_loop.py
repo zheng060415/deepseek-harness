@@ -119,6 +119,8 @@ def test_max_iterations_guard():
     client = MockClient(always_tool_call=True)
     sess = _make_session()
     answer = run_loop(sess, client, _make_registry(), max_iterations=3)
+    # 轮数用尽后不再工具调用、强制模型总结（mock 仍返回 tool_call 无文本 → 走占位文案）
     assert "达到最大迭代次数" in answer
-    # 事件流末尾是 max_iterations
-    assert sess.events[-1]["type"] == "max_iterations"
+    # 事件流：先 max_iterations，随后强制总结产生 final（不再有工具调用）
+    assert sess.events[-1]["type"] == "final"
+    assert any(ev["type"] == "max_iterations" for ev in sess.events)
