@@ -99,9 +99,19 @@ def run_loop(
 
     # 轮数用尽：不带工具再问一次，让模型基于已收集的信息立即给出总结。
     # 这比直接报"任务未完成"好得多 —— 前面几十秒的工具调用不会白费。
-    session.repair()
+    # 关键：要显式追加一条指令，否则模型可能还想调工具，把工具调用的
+    # 原始标记（DSML）当文本吐出来（实测踩过的坑）。
+    msgs = session.openai_messages()
+    msgs.append({
+        "role": "user",
+        "content": (
+            "（系统提示：迭代轮数已达上限，工具已全部停用。）"
+            "请立即停止调用任何工具，直接基于以上已收集的信息输出最终答案。"
+            "要求：给出明确结论；如有相关网页/视频，务必附上具体链接；用中文。"
+        ),
+    })
     try:
-        resp = client.chat(session.openai_messages(), tools=None)
+        resp = client.chat(msgs, tools=None)
         content = (resp.choices[0].message.content or "").strip()
     except Exception:  # noqa: BLE001 —— 兜底：连总结都失败才返回占位文本
         content = ""
