@@ -29,6 +29,7 @@ class LLMClient:
             "model": self.model,
             "messages": messages,
             "temperature": self.temperature,
+            "timeout": 60.0,
         }
         if tools:
             kwargs["tools"] = tools

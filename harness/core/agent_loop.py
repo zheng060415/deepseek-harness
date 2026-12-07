@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from .llm import LLMClient
@@ -83,12 +84,24 @@ def run_loop(
                 for tc in msg.tool_calls
             ]
             session.add(Message(role="assistant", content=msg.content, tool_calls=tool_calls))
-            for tc in tool_calls:
+
+            # 并发执行同一轮里的多个工具调用，缩短多工具任务的总耗时。
+            # 单个工具调用仍走 _run_tool；无并发时退化为串行，行为不变。
+            def _execute(tc: dict[str, Any]) -> tuple[str, str, dict[str, Any], str]:
                 name = tc["function"]["name"]
                 args, arg_error = _parse_args(tc["function"]["arguments"])
                 result = f"错误：{arg_error}" if arg_error else _run_tool(registry, name, args)
-                emit({"type": "tool.call", "payload": {"name": name, "args": args, "result": str(result)}})
-                session.add(Message(role="tool", tool_call_id=tc["id"], content=str(result)))
+                return name, args, str(result)
+
+            if len(tool_calls) == 1:
+                executed = [_execute(tool_calls[0])]
+            else:
+                with ThreadPoolExecutor(max_workers=len(tool_calls)) as pool:
+                    executed = list(pool.map(_execute, tool_calls))
+
+            for tc, (name, args, result) in zip(tool_calls, executed):
+                emit({"type": "tool.call", "payload": {"name": name, "args": args, "result": result}})
+                session.add(Message(role="tool", tool_call_id=tc["id"], content=result))
             continue
 
         # 模型既没内容也没调用工具 —— 视为结束
