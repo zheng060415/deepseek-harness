@@ -31,3 +31,7 @@ htmlcov/
 # 系统
 .DS_Store
 Thumbs.db
+
+# Harness Bench
+runner/
+trace_*.jsonl
