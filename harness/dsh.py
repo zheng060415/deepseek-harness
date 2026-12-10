@@ -29,6 +29,14 @@ import uuid
 
 from openai import OpenAI
 
+# 项目根目录（dsh.cmd 会设置 HARNESS_ENV_FILE；兜底用本文件位置推断）
+_PROJECT_DIR = os.environ.get("HARNESS_ENV_FILE") or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"
+)
+
+# 默认模型名：平台网关按 key 路由，model 字段给一个常规名避免空值被拒
+_DEFAULT_MODEL = "deepseek-chat"
+
 
 def _now_ms() -> int:
     return int(time.time() * 1000)
@@ -90,7 +98,15 @@ def build_client(baseurl: str, key: str) -> OpenAI:
 
 def run_agent(baseurl: str, key: str, prompt: str, trace: TraceWriter) -> str:
     """极简 agent：带工具循环，直到给最终答案。复用 harness 的工具能力。"""
-    # 动态导入 harness 的工具（搜索/抓取），避免 import 时依赖 .env 的 key
+    # 加载本地工具配置（Tavily key 等）——必须从项目目录显式加载，
+    # 因为 Runner 启动 agent 时 cwd 是独立临时目录，dotenv 默认找不到 .env
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(_PROJECT_DIR, override=True)
+    except Exception:  # noqa: BLE001 —— dotenv 缺失不致命，搜索还有降级后端
+        pass
+
     from harness.core.tools import collect_tools
     from harness.core.tools.registry import ToolRegistry
 
@@ -99,6 +115,7 @@ def run_agent(baseurl: str, key: str, prompt: str, trace: TraceWriter) -> str:
         registry.register(t)
 
     client = build_client(baseurl, key)
+    deadline = time.time() + 150  # 总时间预算 150s（平台限时 180s，留缓冲强制收尾）
 
     system_prompt = (
         "你是一个能够使用工具完成任务的 agent。"
@@ -169,12 +186,16 @@ def run_agent(baseurl: str, key: str, prompt: str, trace: TraceWriter) -> str:
         # 空内容且无工具调用 —— 视为结束
         return msg.content or ""
 
-    # 轮数用尽：强制总结
+    # 轮数/时间用尽：强制总结
     messages.append({
         "role": "user",
         "content": "（迭代轮数已达上限，工具已停用）请直接基于已收集信息输出最终答案，附上相关链接。",
     })
-    resp = client.chat.completions.create(model=os.getenv("HARNESS_BENCH_MODEL", ""), messages=messages)  # type: ignore[arg-type]
+    resp = client.chat.completions.create(
+        model=os.getenv("HARNESS_BENCH_MODEL", _DEFAULT_MODEL),
+        messages=messages,  # type: ignore[arg-type]
+        timeout=30,
+    )
     content = resp.choices[0].message.content or ""
     trace.write("assistant", content)
     return content
